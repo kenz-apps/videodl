@@ -53,8 +53,9 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Video Downloader v1.0.${{ github.run_number }}
           body: |
-            Video Downloader for Android.
-            Paste a link, pick a quality (1080p / 720p / 480p / best / audio only) and download.
+            Video Downloader for Android (Arabic interface).
+            - Share a link from TikTok / YouTube / Instagram and the app opens with the link filled in.
+            - Paste a link, pick a quality (1080p / 720p / 480p / best / audio only) and download.
           files: VideoDownloader-*.apk
 
   smoke:
@@ -108,10 +109,41 @@ jobs:
             adb logcat -d | grep -q "Download engine ready" && echo "ENGINE_OK" || echo "ENGINE_FAIL"
             mkdir -p docs
             adb exec-out screencap -p > docs/screen.png
-            ls -l docs/screen.png
+            echo "=== registered SEND handlers for text/plain ==="
+            adb shell cmd package query-activities -a android.intent.action.SEND -t text/plain 2>&1 | tail -25 || echo "query-activities unavailable"
+            adb shell cmd package query-activities -a android.intent.action.SEND -t text/plain 2>&1 | grep -qi "com.kenz.videodl" && echo "SEND_TARGET_OK" || echo "SEND_TARGET_MISSING"
+            echo "=== registered PROCESS_TEXT handlers ==="
+            adb shell cmd package query-activities -a android.intent.action.PROCESS_TEXT -t text/plain 2>&1 | grep -qi "com.kenz.videodl" && echo "PROCESS_TEXT_TARGET_OK" || echo "PROCESS_TEXT_TARGET_MISSING"
+            echo "=== manifest filters in dumpsys ==="
+            adb shell dumpsys package com.kenz.videodl 2>&1 | grep -i "android.intent.action.SEND" && echo "SEND_FILTER_IN_DUMPSYS" || echo "no send filter in dumpsys"
+            echo "=== share sheet screenshot ==="
+            adb shell am force-stop com.kenz.videodl
+            adb logcat -c
+            adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'Check this out https://www.tiktok.com/@scout2015/video/6718335390845095173 it is fun'"
+            sleep 10
+            adb exec-out screencap -p > docs/share-chooser.png
+            echo "=== share into the app directly ==="
+            adb shell am force-stop com.kenz.videodl
+            adb logcat -c
+            adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'Check this out https://www.tiktok.com/@scout2015/video/6718335390845095173 it is fun' -n com.kenz.videodl/.MainActivity"
+            sleep 12
+            adb exec-out screencap -p > docs/share-received.png
+            echo "--- share logcat ---"
+            adb logcat -d -s VideoDLShare:* | tail -20
+            adb logcat -d | grep -q "shared url: https://www.tiktok.com/@scout2015/video/6718335390845095173" && echo "SHARE_URL_OK" || echo "SHARE_URL_FAIL"
+            echo "=== share with no link ==="
+            adb shell am force-stop com.kenz.videodl
+            adb logcat -c
+            adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'just some text with no link'"
+            sleep 8
+            adb exec-out screencap -p > docs/share-nolink.png
+            adb logcat -d -s VideoDLShare:* | tail -10
+            adb logcat -d | grep -q "shared text has no url" && echo "NO_LINK_HANDLED_OK" || echo "NO_LINK_HANDLED_FAIL"
+            echo "=== crash check after share ==="
+            adb logcat -d | grep -A15 "FATAL EXCEPTION" || echo "no crash after share"
             git config user.name "kenz-apps"
             git config user.email "kenz-apps@users.noreply.github.com"
-            git add docs/screen.png
-            git commit -m "Add emulator screenshot [skip ci]" || true
+            git add docs/screen.png docs/share-chooser.png docs/share-received.png docs/share-nolink.png
+            git commit -m "Add emulator screenshots [skip ci]" || true
             git push || true
             adb logcat -d | grep -q "FATAL EXCEPTION" && exit 1 || echo "NO_CRASH"
