@@ -1,0 +1,59 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack sources
+        run: |
+          base64 -d src.b64 > src.tgz
+          tar -xzf src.tgz
+          ls -la
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Inspect APK
+        run: |
+          ls -la app/build/outputs/apk/release/
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/*/aapt | tail -1)
+          $AAPT dump badging app/build/outputs/apk/release/app-release.apk | head -5
+          cp app/build/outputs/apk/release/app-release.apk "VideoDownloader-${{ github.run_number }}.apk"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoDownloader-apk
+          path: VideoDownloader-*.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Video Downloader v1.0.${{ github.run_number }}
+          body: |
+            Video Downloader for Android.
+            Paste a link, pick a quality (1080p / 720p / 480p / best / audio only) and download.
+          files: VideoDownloader-*.apk
