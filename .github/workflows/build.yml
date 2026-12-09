@@ -134,9 +134,10 @@ jobs:
             echo "=== share with no link ==="
             adb shell am force-stop com.kenz.videodl
             adb logcat -c
-            adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'just some text with no link'"
-            sleep 8
+            adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'just some text with no link'" -n com.kenz.videodl/.MainActivity
+            sleep 2
             adb exec-out screencap -p > docs/share-nolink.png
+            sleep 6
             adb logcat -d -s VideoDLShare:* | tail -10
             adb logcat -d | grep -q "shared text has no url" && echo "NO_LINK_HANDLED_OK" || echo "NO_LINK_HANDLED_FAIL"
             echo "=== crash check after share ==="
