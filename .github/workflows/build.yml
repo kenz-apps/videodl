@@ -106,4 +106,12 @@ jobs:
             echo "=== top activity ==="
             adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -3
             adb logcat -d | grep -q "Download engine ready" && echo "ENGINE_OK" || echo "ENGINE_FAIL"
+            mkdir -p docs
+            adb exec-out screencap -p > docs/screen.png
+            ls -l docs/screen.png
+            git config user.name "kenz-apps"
+            git config user.email "kenz-apps@users.noreply.github.com"
+            git add docs/screen.png
+            git commit -m "Add emulator screenshot [skip ci]" || true
+            git push || true
             adb logcat -d | grep -q "FATAL EXCEPTION" && exit 1 || echo "NO_CRASH"
